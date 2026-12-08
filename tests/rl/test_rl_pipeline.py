@@ -102,7 +102,9 @@ def test_rl_trainer_runs_and_selects_checkpoint_by_oof_fmax(small_obo: Path) -> 
         topk_graph_indices=idx,
         seed=0,
     )
-    assert len(result.history) == 4
+    # Epoch 0 (warm-start) plus 4 training epochs.
+    assert len(result.history) == 5
+    assert result.history[0].epoch == 0
     assert result.best_val_fmax >= max(row.val_fmax for row in result.history)
 
     # Verify calibration + propagation produces valid True-Path-consistent scores.

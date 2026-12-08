@@ -73,8 +73,12 @@ class RLTrainer:
         graph: GOGraph,
         topk_graph_indices: np.ndarray,
         val_full_gt_weights: np.ndarray | None,
-    ) -> tuple[float, float]:
-        """Evaluate deterministic policy on validation OOF using IA-weighted Fmax."""
+    ) -> tuple[float, float, float]:
+        """Evaluate the deterministic policy on validation OOF using IA-weighted Fmax.
+
+        Returns:
+            ``(fmax, coverage, mean_tau)`` where ``mean_tau`` is the mean predicted threshold.
+        """
         val_u = self.agent.predict_unit_actions(val_states)
         val_tau_compact = train_env.action_space.unit_to_tau(val_u)
         val_tau_terms = train_env.action_space.expand_to_terms(val_tau_compact, val_probs.shape[1])
@@ -91,7 +95,7 @@ class RLTrainer:
             topk_ia_weights,
             gt_weights=val_full_gt_weights,
         )
-        return res.fmax, res.coverage
+        return res.fmax, res.coverage, float(np.mean(val_tau_compact))
 
     def fit(
         self,
@@ -141,7 +145,7 @@ class RLTrainer:
         )
 
         # Evaluate epoch 0 (warm-started at global_threshold) as the initial best checkpoint.
-        init_fmax, init_cov = self._eval_validation(
+        init_fmax, init_cov, init_tau = self._eval_validation(
             train_env,
             val_states,
             val_probs,
@@ -155,7 +159,21 @@ class RLTrainer:
         best_cov = init_cov
         best_epoch = 0
         best_state = deepcopy(self.agent.policy.state_dict())
-        history: list[RLHistoryRow] = []
+        # Epoch 0 is the warm-started policy before any gradient step (Figure 2 start point).
+        # Training-side statistics do not exist yet and are recorded as NaN.
+        nan = float("nan")
+        history: list[RLHistoryRow] = [
+            RLHistoryRow(
+                epoch=0,
+                policy_loss=nan,
+                mean_reward=nan,
+                mean_advantage=nan,
+                mean_entropy=nan,
+                val_fmax=init_fmax,
+                val_coverage=init_cov,
+                mean_tau=init_tau,
+            )
+        ]
         last_val_fmax = init_fmax
         last_val_cov = init_cov
 
@@ -180,7 +198,7 @@ class RLTrainer:
             scheduler.step()
 
             if epoch % self.config.eval_every == 0 or epoch == self.config.epochs:
-                last_val_fmax, last_val_cov = self._eval_validation(
+                last_val_fmax, last_val_cov, _ = self._eval_validation(
                     train_env,
                     val_states,
                     val_probs,
