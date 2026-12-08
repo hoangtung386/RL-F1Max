@@ -19,6 +19,7 @@ from rl_f1max.data.go_graph import GOGraph
 from rl_f1max.data.label_space import load_label_spaces
 from rl_f1max.data.splitting import load_splits
 from rl_f1max.evaluation.fmax import weighted_fmax
+from rl_f1max.evaluation.metrics import to_metrics_frame
 from rl_f1max.features.state_builder import PolicyStateBuilder
 from rl_f1max.rl.action_space import ThresholdActionSpace
 from rl_f1max.rl.calibration import calibrate_and_propagate
@@ -29,6 +30,7 @@ from rl_f1max.rl.trainer import RLTrainer
 from rl_f1max.training.checkpoints import save_checkpoint
 from rl_f1max.utils.logging import get_logger, write_run_manifest
 from rl_f1max.utils.memory import get_memory_usage_mb
+from rl_f1max.utils.naming import resolve_base_model, run_dir_name
 from rl_f1max.utils.seed import seed_everything
 
 
@@ -44,6 +46,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--ablations-config", default="configs/rl/ablations.yaml")
     parser.add_argument("--oof-dir", required=True)
+    parser.add_argument(
+        "--base-model",
+        default=None,
+        help="Base model name (default: inferred from --oof-dir '<base_model>_<namespace>')",
+    )
     parser.add_argument("--embeddings", required=True)
     parser.add_argument("--embedding-ids", required=True)
     parser.add_argument("--namespace", required=True)
@@ -119,7 +126,9 @@ def main() -> None:
         n_depth_bins=int(depth_bins.max()) + 1,
     )
 
-    exp_name = f"{cfg.get('experiment_name', 'rl')}_{args.namespace}"
+    base_model = resolve_base_model(args.base_model, args.oof_dir, args.namespace)
+    method = str(cfg.get("experiment_name", "rl"))
+    exp_name = run_dir_name(base_model, method, args.namespace)
     run_dir = paths.runs_dir / exp_name / f"seed_{args.seed}"
     run_dir.mkdir(parents=True, exist_ok=True)
     seed_dir = Path(args.oof_dir) / f"seed_{args.seed}"
@@ -218,7 +227,7 @@ def main() -> None:
         eval_res = weighted_fmax(test_scores, y_test, topk_ia, gt_weights=gt_test)
         records.append(
             {
-                "method": exp_name,
+                "method": method,
                 "namespace": args.namespace,
                 "seed": args.seed,
                 "outer_fold": outer_k,
@@ -242,13 +251,18 @@ def main() -> None:
         np.save(fold_out / "test_scores.npy", test_scores)
 
     save_yaml(cfg, run_dir / "config_resolved.yaml")
-    pd.DataFrame(records).to_csv(run_dir / "metrics.csv", index=False)
+    to_metrics_frame(records, base_model=base_model).to_csv(run_dir / "metrics.csv", index=False)
     write_run_manifest(
         run_dir,
         experiment_name=exp_name,
         seed=args.seed,
         config=cfg,
-        extra={"memory_mb": get_memory_usage_mb()},
+        extra={
+            "memory_mb": get_memory_usage_mb(),
+            "base_model": base_model,
+            "method": method,
+            "oof_dir": str(args.oof_dir),
+        },
     )
     logger.info("Finished RL policy training for %s -> %s", exp_name, run_dir)
 

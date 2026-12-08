@@ -28,11 +28,13 @@ from rl_f1max.data.go_graph import GOGraph
 from rl_f1max.data.label_space import load_label_spaces
 from rl_f1max.data.splitting import load_splits
 from rl_f1max.evaluation.fmax import weighted_fmax
+from rl_f1max.evaluation.metrics import to_metrics_frame
 from rl_f1max.features.state_builder import PolicyStateBuilder
 from rl_f1max.rl.action_space import ThresholdActionSpace
 from rl_f1max.rl.calibration import calibrate_and_propagate
 from rl_f1max.training.checkpoints import save_checkpoint
 from rl_f1max.utils.logging import get_logger, write_run_manifest
+from rl_f1max.utils.naming import BASELINES_GROUP, resolve_base_model, run_dir_name
 from rl_f1max.utils.seed import seed_everything
 
 
@@ -46,6 +48,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--reference-config", default="configs/baselines/reference.yaml")
     parser.add_argument("--supervised-config", default="configs/baselines/supervised_oracle.yaml")
     parser.add_argument("--oof-dir", required=True, help="Directory containing seed_*/outer_* OOF")
+    parser.add_argument(
+        "--base-model",
+        default=None,
+        help="Base model name (default: inferred from --oof-dir '<base_model>_<namespace>')",
+    )
     parser.add_argument("--namespace", required=True)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--embeddings", default=None, help="Embeddings .npy for kNN & Supervised")
@@ -85,7 +92,9 @@ def main() -> None:
         )
 
     seed_dir = Path(args.oof_dir) / f"seed_{args.seed}"
-    run_dir = paths.runs_dir / f"baselines_{args.namespace}" / f"seed_{args.seed}"
+    base_model = resolve_base_model(args.base_model, args.oof_dir, args.namespace)
+    exp_name = run_dir_name(base_model, BASELINES_GROUP, args.namespace)
+    run_dir = paths.runs_dir / exp_name / f"seed_{args.seed}"
     run_dir.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, object]] = []
     temp = float(thr_cfg.get("temperature", 1.0))
@@ -260,6 +269,13 @@ def main() -> None:
                 val_full_gt_weights=gt_train[val_mask],
                 seed=args.seed * 10 + outer_k,
             )
+            pd.DataFrame(
+                {
+                    "epoch": np.arange(1, len(sup_res.val_fmax_history) + 1),
+                    "train_loss": sup_res.train_losses,
+                    "val_fmax": sup_res.val_fmax_history,
+                }
+            ).to_csv(fold_out / "oracle_history.csv", index=False)
             save_checkpoint(
                 sup_net,
                 fold_out / "best_supervised_policy.pt",
@@ -327,12 +343,13 @@ def main() -> None:
 
     resolved = {"thresholds": thr_cfg, "reference": ref_cfg, "supervised": sup_cfg}
     save_yaml(resolved, run_dir / "config_resolved.yaml")
-    pd.DataFrame(records).to_csv(run_dir / "metrics.csv", index=False)
+    to_metrics_frame(records, base_model=base_model).to_csv(run_dir / "metrics.csv", index=False)
     write_run_manifest(
         run_dir,
-        experiment_name=f"baselines_{args.namespace}",
+        experiment_name=exp_name,
         seed=args.seed,
         config=resolved,
+        extra={"base_model": base_model, "oof_dir": str(args.oof_dir)},
     )
     logger.info("Saved baseline results to %s", run_dir / "metrics.csv")
 

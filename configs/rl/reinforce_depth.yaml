@@ -1,5 +1,5 @@
 # RL Contextual Bandit — Action Space B (per-depth threshold vector per protein)
-experiment_name: rl_reinforce_depth
+experiment_name: rl_depth
 action_mode: per_depth
 tau_min: 0.05
 tau_max: 0.95

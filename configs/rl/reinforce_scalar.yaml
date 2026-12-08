@@ -1,5 +1,5 @@
 # RL Contextual Bandit — Action Space A (scalar threshold per protein)
-experiment_name: rl_reinforce_scalar
+experiment_name: rl_scalar
 action_mode: scalar
 tau_min: 0.05
 tau_max: 0.95
