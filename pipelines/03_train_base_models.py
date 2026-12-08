@@ -15,11 +15,13 @@ from rl_f1max.data.embeddings import load_embeddings
 from rl_f1max.data.go_graph import GOGraph
 from rl_f1max.data.label_space import load_label_spaces
 from rl_f1max.data.splitting import load_splits
+from rl_f1max.evaluation.metrics import to_metrics_frame
 from rl_f1max.models.losses import build_loss
 from rl_f1max.models.mlp import BaseMLP
 from rl_f1max.training.nested_oof import run_nested_oof
 from rl_f1max.utils.logging import get_logger, write_run_manifest
 from rl_f1max.utils.memory import get_memory_usage_mb
+from rl_f1max.utils.naming import BASE_GROUP, BASE_RAW_METHOD, oof_dir_name, run_dir_name
 
 
 def parse_args() -> argparse.Namespace:
@@ -33,6 +35,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--embedding-ids", required=True, help="Path to matching protein IDs file")
     parser.add_argument("--namespace", required=True, help="Target GO namespace")
     parser.add_argument("--seeds", type=int, nargs="*", default=None, help="Optional seed override")
+    parser.add_argument(
+        "--save-checkpoints",
+        action="store_true",
+        help="Save each inner model's best weights to results/runs/.../inner_{j}/best_base.pt",
+    )
     return parser.parse_args()
 
 
@@ -76,8 +83,11 @@ def main() -> None:
         num_workers=int(train_cfg_raw.get("num_workers", 0)),
     )
 
-    exp_name = f"{cfg.get('experiment_name', 'base')}_{args.namespace}"
-    out_dir = Path(paths.oof_predictions_dir) / exp_name
+    base_model = str(cfg.get("experiment_name", "base"))
+    # Large OOF arrays stay under data/; light reports and metrics go to results/runs/.
+    out_dir = Path(paths.oof_predictions_dir) / oof_dir_name(base_model, args.namespace)
+    exp_name = run_dir_name(base_model, BASE_GROUP, args.namespace)
+    run_root = Path(paths.runs_dir) / exp_name
     model_cfg = cfg["model"]
     loss_cfg = cfg["loss"]
 
@@ -104,9 +114,25 @@ def main() -> None:
             seed=seed,
             full_gt_weights=full_gt_weights,
             output_dir=out_dir,
+            report_dir=run_root,
+            save_checkpoints=args.save_checkpoints,
         )
-        seed_dir = out_dir / f"seed_{seed}"
+        seed_dir = run_root / f"seed_{seed}"
         save_yaml(cfg, seed_dir / "config_resolved.yaml")
+        records = [
+            {
+                "method": BASE_RAW_METHOD,
+                "namespace": args.namespace,
+                "seed": seed,
+                "outer_fold": r.outer_fold,
+                "fmax": r.test_fmax,
+                "coverage": r.test_coverage,
+            }
+            for r in results
+        ]
+        to_metrics_frame(records, base_model=base_model).to_csv(
+            seed_dir / "metrics.csv", index=False
+        )
         write_run_manifest(
             seed_dir,
             experiment_name=exp_name,
@@ -114,6 +140,8 @@ def main() -> None:
             config=cfg,
             extra={
                 "outer_folds_completed": [r.outer_fold for r in results],
+                "oof_dir": str(out_dir),
+                "save_checkpoints": bool(args.save_checkpoints),
                 "memory_mb": get_memory_usage_mb(),
             },
         )
