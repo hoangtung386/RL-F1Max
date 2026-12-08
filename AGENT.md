@@ -6,6 +6,49 @@ Tài liệu này là **Quy trình Vận hành Chuẩn (Standard Operating Proced
 
 ---
 
+## 0. Nhiệm vụ Tổng thể, Điều kiện Hoàn thành & Giới hạn Tự động hóa
+
+### 0.1. Nhiệm vụ
+Khi được giao việc trong kho mã này mà không có chỉ định khác, nhiệm vụ mặc định là **chạy toàn bộ thực nghiệm end-to-end** (Stage 1 → Stage 6, đủ 3 nhánh × 3 loss × 3 seed), rồi **dừng và báo cáo** cho người dùng. Agent không tự mở rộng phạm vi (không sửa thuật toán, không đổi giả thuyết, không viết bài báo).
+
+### 0.2. Trình tự bắt buộc
+| Pha | Việc phải làm | Điều kiện qua pha |
+|---|---|---|
+| P0 | Đọc `README.md`, `docs/01`–`05`, mục 1–9 của tài liệu này. Chạy mục 2 (Pre-Flight). | Mọi kiểm tra Pre-Flight đạt. Thiếu embedding thì xem 0.4 |
+| P1 | Stage 1, Stage 2 (mục 4). | Qua cổng kiểm định của từng Stage |
+| P2 | Stage 3 pilot (MFO, `mlp_bce`, seed 0) rồi đối chiếu ngưỡng mục 1.2. | Đạt "Tối thiểu chấp nhận". Nếu không, làm HPO mục 5 hoặc chẩn đoán mục 6 |
+| P3 | Stage 3 đầy đủ theo ma trận mục 4. | Có `metrics.csv` (dòng `base_raw`) cho đủ 9 tổ hợp nhánh × loss × 3 seed |
+| P4 | Stage 4A, 4B theo ma trận mục 4. | Có `metrics.csv` cho mọi run trong ma trận |
+| P5 | Stage 5 (`06_evaluate_and_report.py`). | Có Bảng 1–3 và các hình do pipeline sinh ra |
+| P6 | Điền checklist mục 10; ghi rõ mục nào chưa đạt. | Báo cáo cuối (0.5) |
+
+### 0.3. Điều kiện kết thúc
+Dự án chỉ được coi là xong khi cả hai điều sau đúng:
+1. Mọi ô trong ma trận mục 4 đã chạy, hoặc có dòng `experiment_ledger.csv` giải thích vì sao không chạy được.
+2. Báo cáo cuối (0.5) đã gửi cho người dùng.
+
+Số liệu không đạt ngưỡng Q2 **không** phải lý do để chạy lặp vô hạn. Làm theo mục 5 (HPO có ngân sách) rồi mục 6 (chẩn đoán), sau đó dừng và báo cáo trung thực theo mục 1.3. Mọi số trong báo cáo phải trích từ file do pipeline sinh ra.
+
+### 0.4. Điểm phải dừng và hỏi người dùng (ngoài mục 9)
+- **Chưa có embedding** trong `data/embeddings/`. Repo không có script sinh embedding và việc sinh cần thêm thư viện (`transformers`, `fair-esm`...), thuộc nhóm cần phê duyệt ở mục 9. Agent không tự bịa hay thay bằng dữ liệu giả.
+- Thiếu `dataset/` hoặc `mmseqs2` (nếu cần chạy phân cụm).
+- Dung lượng đĩa trống dưới 35 GB (mục 2.3).
+
+### 0.5. Báo cáo cuối
+Gồm: bảng kết quả 3 nhánh + Mean + Coverage so với ngưỡng mục 1.2 cho H1/H2/H3; danh sách run đã chạy hoặc thất bại; các mục checklist mục 10 chưa đạt; các bước thủ công đã làm (0.6); số giờ GPU ước tính.
+
+### 0.6. Việc code hiện **chưa** tự động hóa (Agent phải làm tay hoặc báo người dùng)
+| Việc | Thực trạng | Cách xử lý |
+|---|---|---|
+| `experiment_ledger.csv` | Không script nào ghi file này | Agent tự nối thêm 1 dòng (16 cột, mục 3.4) sau mỗi lệnh chạy, bằng shell `>>` |
+| Resume khi bị ngắt | Pipeline không tự bỏ qua fold đã xong | Agent kiểm tra thủ công trước khi chạy lại (mục 3.3) |
+| `tuning_trial_count` trong `manifest.json` | Pipeline không ghi trường này | Ghi vào ledger (cột `tuning_trial_id`) và nêu trong báo cáo cuối |
+| Hình 1 (sơ đồ kiến trúc) | Không có code sinh hình | Báo người dùng, không tự vẽ rồi coi như số liệu thật |
+| Hình 3 (`--tau-npy`, `--truth-npy`) | Không script nào sinh `truth.npy` | Chỉ chạy khi người dùng đồng ý một bước dựng `truth` từ `labels_full.npz`; nếu không, ghi "chưa có" trong báo cáo |
+| Chọn cấu hình tốt nhất sau HPO | Không có công cụ HPO tự động | Agent sửa YAML từng trial, chạy trên Outer Fold 0 / Seed 0 và ghi ledger (mục 5) |
+
+---
+
 ## 1. Hiến chương Nhiệm vụ & Ngưỡng Nghiệm thu hướng tới Bài báo Q2
 
 ### 1.1. Câu hỏi nghiên cứu & Trách nhiệm cốt lõi của AI Agent
@@ -98,10 +141,10 @@ Mỗi ma trận `oof_probs.npy` cho 82.404 protein × 1.500 term (BPO, `float32`
 | **System RAM OOM / Killed** | Exit code `137` (`SIGKILL`) | Kiểm tra `mmap=True` đã bật cho embeddings chưa, giảm `_BLOCK_ROWS` hoặc xử lý từng outer fold tách tiến trình (subprocess) để OS thu hồi RAM hoàn toàn. | Vẫn bị `SIGKILL` khi chạy riêng từng fold với `mmap=True`. |
 | **NaN / Inf trong Loss hoặc Gradient** | `loss=nan`, `grad_norm=inf` | Giảm `lr` xuống một nửa (`1e-3→5e-4`), kiểm tra `grad_clip=1.0`, kiểm tra `init_prior_bias=true`; với `Soft-F1` thử tắt `use_amp` (chạy `fp32`). | Vẫn NaN sau 2 lần giảm `lr` ở `fp32` (nghi lỗi dữ liệu đầu vào). |
 | **RL Reward Hacking (Coverage sụt)** | `val_coverage < 0.90` | Loại bỏ cấu hình khỏi danh sách ứng viên, giảm `tau_max` (`0.95→0.85`), tăng `entropy_coef`, tăng `init_concentration`. | Coverage vẫn $< 0.92$ trên mọi cấu hình RL. |
-| **Mất điện / Ngắt tiến trình giữa chừng** | Thiếu `metrics.csv` hoặc thiếu `outer_4` | Chạy lại đúng lệnh; quy tắc Resume kiểm tra fold/seed nào đã có đủ `manifest.json` + `metrics.csv` thì bỏ qua, chỉ chạy tiếp phần còn thiếu. | File `.npy` hoặc `.pt` bị hỏng (corrupted EOF) cần xóa để chạy lại. |
+| **Mất điện / Ngắt tiến trình giữa chừng** | Thiếu `metrics.csv` hoặc thiếu `outer_4` | Pipeline không tự resume. Agent kiểm tra `results/runs/<run>/seed_<s>/metrics.csv` có đủ 5 dòng `outer_fold` chưa. Seed nào đủ thì bỏ qua, seed nào thiếu thì chạy lại cả seed đó bằng `--seeds` (Stage 3) hoặc `--seed` (Stage 4, 5). Ghi đè file đã có cần xin phép (mục 9). | File `.npy` hoặc `.pt` bị hỏng (corrupted EOF) cần xóa để chạy lại. |
 
 ### 3.4. Chuẩn Sổ cái Thực nghiệm (`results/runs/experiment_ledger.csv`)
-Mọi lần chạy (kể cả trial thất bại hoặc bị OOM) **phải** được ghi 1 dòng nối tiếp (append-only, không xóa dòng cũ) vào `results/runs/experiment_ledger.csv` với đúng 16 cột:
+Code không tự ghi file này. Agent tự nối dòng bằng shell sau mỗi lệnh chạy (lấy `val_oof_fmax`, `test_fmax_mean`... từ `metrics.csv` / `inner_metrics.csv`; để trống ô chưa có). Mọi lần chạy (kể cả trial thất bại hoặc bị OOM) **phải** được ghi 1 dòng nối tiếp (append-only, không xóa dòng cũ) vào `results/runs/experiment_ledger.csv` với đúng 16 cột:
 ```text
 timestamp_utc,stage,experiment,namespace,seed,outer_folds,config_path,tuning_trial_id,val_oof_fmax,val_oof_cov,test_fmax_mean,test_fmax_std,test_cov_mean,runtime_sec,peak_rss_mb,status_notes
 ```
@@ -128,79 +171,98 @@ uv run python pipelines/02_run_eda.py --config configs/eda.yaml
 ```
 **Cổng kiểm định Stage 2:** Xác nhận đã sinh đủ `labels_per_protein`, `ia_by_depth`, `topk_ia_coverage`, `split_diagnostics` và `eda_summary.json` trong `results/eda/`. Kiểm tra `ia_by_depth` xác nhận trọng số IA tăng theo độ sâu GO (cơ sở cho Action Space B) và kiểm tra số term trong mỗi depth bin không bị rỗng.
 
-### Stage 3 — Huấn luyện Mô hình Nền (Nested OOF 5×4 folds × 3 seeds)
-Thực thi theo đúng thứ tự ưu tiên **MFO → CCO → BPO** và **BCE → ASL → Soft-F1**:
+### Biến dùng chung cho Stage 3–5
 ```bash
-# Ví dụ cho nhánh molecular_function và loss BCE (lặp lại cho mlp_asl.yaml, mlp_soft_f1.yaml và 2 nhánh còn lại)
-uv run python pipelines/03_train_base_models.py \
-  --config configs/models/mlp_bce.yaml \
-  --embeddings data/embeddings/<emb>.npy \
-  --embedding-ids data/embeddings/<ids>.txt \
-  --namespace molecular_function \
-  --seeds 0 1 2
+EMB=data/embeddings/<emb>.npy          # thay bằng file thật
+IDS=data/embeddings/<ids>.txt
+NS_LIST="molecular_function cellular_component biological_process"   # thứ tự MFO → CCO → BPO
+LOSS_LIST="bce asl soft_f1"                                         # thứ tự BCE → ASL → Soft-F1
 ```
-**Quy tắc tiết kiệm thời gian GPU:** Trước khi chạy full 3 seeds × 5 outer folds cho tất cả, luôn chạy **Pilot Run** (seed `0`, đọc điểm trung bình `inner_val_fmax` và `Global τ` test) để đảm bảo Base MLP đạt ngưỡng Mục 1.2; nếu chưa đạt, chạy vòng HPO Base Model (Mục 5.1) trước khi nhân bản lên 3 seeds!
+Tên `base_model` bằng `experiment_name` trong `configs/models/mlp_<loss>.yaml` (`mlp_bce`, `mlp_asl`, `mlp_soft_f1`). Thư mục OOF là `data/oof_predictions/mlp_<loss>_<namespace>`. Mọi lệnh chạy tuần tự, sau mỗi lệnh ghi 1 dòng vào `experiment_ledger.csv` (mục 3.4).
+
+### Stage 3 — Huấn luyện Mô hình Nền (Nested OOF 5×4 folds × 3 seeds)
+**Pilot trước (bắt buộc):** `mlp_bce` + `molecular_function` + seed `0`. Đối chiếu `inner_metrics.csv` và dòng `base_raw` trong `metrics.csv` với ngưỡng mục 1.2. Chưa đạt thì HPO Base Model (mục 5) trước khi nhân lên 3 seeds.
+
+**Chạy đầy đủ (9 tổ hợp, mỗi tổ hợp 3 seeds):**
+```bash
+for NS in ${NS_LIST}; do
+  for LOSS in ${LOSS_LIST}; do
+    uv run python pipelines/03_train_base_models.py \
+      --config configs/models/mlp_${LOSS}.yaml \
+      --embeddings ${EMB} --embedding-ids ${IDS} \
+      --namespace ${NS} --seeds 0 1 2
+  done
+done
+```
+Không dùng `--save-checkpoints` (chỉ cần khi suy luận trên dữ liệu mới, dự án không nộp Kaggle).
 
 ### Stage 4A — Toàn bộ Baselines đối chứng (Reference + Post-hoc + Supervised Oracle)
-Chạy cho đủ 3 seeds `0, 1, 2` trên `mlp_bce` (đủ 6 baseline: Naive, kNN, Global, Per-class, Per-depth, Supervised Oracle) và `mlp_asl` (cho H3):
+Chạy cho cả 3 loss (Bảng 1 và H3 cần đủ), 3 nhánh, 3 seeds. Mỗi lệnh tạo 6 baseline: Naive, kNN, Global, Per-class, Per-depth, Supervised Oracle.
 ```bash
-for SEED in 0 1 2; do
-  uv run python pipelines/04_run_baselines.py \
-    --oof-dir data/oof_predictions/mlp_bce_molecular_function \
-    --embeddings data/embeddings/<emb>.npy \
-    --embedding-ids data/embeddings/<ids>.txt \
-    --namespace molecular_function \
-    --seed ${SEED}
+for NS in ${NS_LIST}; do
+  for LOSS in ${LOSS_LIST}; do
+    for SEED in 0 1 2; do
+      uv run python pipelines/04_run_baselines.py \
+        --oof-dir data/oof_predictions/mlp_${LOSS}_${NS} \
+        --embeddings ${EMB} --embedding-ids ${IDS} \
+        --namespace ${NS} --seed ${SEED}
+    done
+  done
 done
 ```
 
 ### Stage 4B — Phân hệ Học tăng cường (RL Main + H3 + Full Ablation Suite)
-Chạy theo đúng ma trận thực nghiệm bài báo:
-1. **Chính sách chính trên `MLP + BCE` (3 nhánh × 3 seeds):**
-   - Action A (`configs/rl/reinforce_scalar.yaml`)
-   - Action B (`configs/rl/reinforce_depth.yaml`)
-2. **Kiểm định H3 trên `MLP + ASL` và `MLP + Soft-F1` (3 nhánh × 3 seeds):**
-   - Action B (`configs/rl/reinforce_depth.yaml`, và Action A nếu Action A thắng ở nhánh đó).
-3. **Bộ Ablation đầy đủ trên `MLP + BCE` (3 nhánh × 3 seeds):**
-   Chạy lần lượt 5 cờ `--ablation`: `no_tpr_reward`, `action_scalar`, `no_embedding_pca`, `no_taxon`, `no_entropy_bonus`.
+Ma trận thực nghiệm bài báo:
+1. **Chính sách chính, `MLP + BCE`, 3 nhánh × 3 seeds:** Action B (`reinforce_depth.yaml`, run `rl_depth`) và Action A (`reinforce_scalar.yaml`, run `rl_scalar`).
+2. **H3, `MLP + ASL` và `MLP + Soft-F1`, 3 nhánh × 3 seeds:** Action B (và Action A nếu Action A thắng ở nhánh đó).
+3. **Ablation, `MLP + BCE`, 3 nhánh × 3 seeds:** 5 cờ `--ablation`: `no_tpr_reward`, `action_scalar`, `no_embedding_pca`, `no_taxon`, `no_entropy_bonus`.
 
 ```bash
-# Chạy RL Action B chuẩn
-for SEED in 0 1 2; do
-  uv run python pipelines/05_train_rl_policy.py \
-    --config configs/rl/reinforce_depth.yaml \
-    --oof-dir data/oof_predictions/mlp_bce_molecular_function \
-    --embeddings data/embeddings/<emb>.npy \
-    --embedding-ids data/embeddings/<ids>.txt \
-    --namespace molecular_function \
-    --seed ${SEED}
-done
-
-# Chạy bộ Ablation
-for ABL in no_tpr_reward action_scalar no_embedding_pca no_taxon no_entropy_bonus; do
+# (1) và (2): Action B trên cả 3 loss; Action A chỉ trên BCE
+for NS in ${NS_LIST}; do
+  for LOSS in ${LOSS_LIST}; do
+    for SEED in 0 1 2; do
+      uv run python pipelines/05_train_rl_policy.py \
+        --config configs/rl/reinforce_depth.yaml \
+        --oof-dir data/oof_predictions/mlp_${LOSS}_${NS} \
+        --embeddings ${EMB} --embedding-ids ${IDS} --namespace ${NS} --seed ${SEED}
+    done
+  done
   for SEED in 0 1 2; do
     uv run python pipelines/05_train_rl_policy.py \
-      --config configs/rl/reinforce_depth.yaml \
-      --ablation ${ABL} \
-      --oof-dir data/oof_predictions/mlp_bce_molecular_function \
-      --embeddings data/embeddings/<emb>.npy \
-      --embedding-ids data/embeddings/<ids>.txt \
-      --namespace molecular_function \
-      --seed ${SEED}
+      --config configs/rl/reinforce_scalar.yaml \
+      --oof-dir data/oof_predictions/mlp_bce_${NS} \
+      --embeddings ${EMB} --embedding-ids ${IDS} --namespace ${NS} --seed ${SEED}
+  done
+done
+
+# (3) Ablation trên BCE
+for NS in ${NS_LIST}; do
+  for ABL in no_tpr_reward action_scalar no_embedding_pca no_taxon no_entropy_bonus; do
+    for SEED in 0 1 2; do
+      uv run python pipelines/05_train_rl_policy.py \
+        --config configs/rl/reinforce_depth.yaml --ablation ${ABL} \
+        --oof-dir data/oof_predictions/mlp_bce_${NS} \
+        --embeddings ${EMB} --embedding-ids ${IDS} --namespace ${NS} --seed ${SEED}
+    done
   done
 done
 ```
+**Thứ tự ưu tiên khi thiếu thời gian GPU:** hoàn tất (1) và Stage 4A của `mlp_bce` trước, rồi (2) cho H3, rồi (3).
 
 ### Stage 5 — Tổng hợp, Paired Bootstrap ($N = 1000$) & Xuất Tài nguyên Bài báo
 ```bash
 uv run python pipelines/06_evaluate_and_report.py \
   --config configs/evaluation.yaml \
-  --rl-run mlp_bce__rl_depth_molecular_function
+  --rl-run mlp_bce__rl_depth_molecular_function \
+  --rl-run mlp_bce__rl_depth_cellular_component \
+  --rl-run mlp_bce__rl_depth_biological_process
 # Mặc định: tự glob results/runs/*/seed_*/metrics.csv, đọc `comparisons` trong configs/evaluation.yaml
 # và gộp điểm theo outer fold của từng seed. Thêm --infer-comparisons để so mọi rl_* với
 # global_tau / per_class_tau / supervised_oracle cùng base model; --skip-bootstrap để bỏ bootstrap.
-# Hình 3 (tùy chọn): --tau-npy results/runs/mlp_bce__rl_depth_molecular_function/seed_0/outer_0/test_tau.npy --truth-npy <truth.npy>
+# Hình 3 (--tau-npy, --truth-npy) và Hình 1: xem mục 0.6, chưa tự động.
 ```
+Đầu ra: `results/paper/tables/` (Bảng 1–3) và `results/paper/figures/` (Hình 2, đường học base model, coverage vs Fmax, PR curves, bootstrap forest). Agent đọc log của lệnh để biết cặp so sánh nào bị bỏ qua vì thiếu run, rồi chạy bù trước khi tuyên bố xong.
 
 ---
 
