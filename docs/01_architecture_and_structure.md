@@ -64,8 +64,7 @@ RL-F1Max/
 │   ├── 02_data_processing_and_eda.md
 │   ├── 03_base_models_and_training.md
 │   ├── 04_reinforcement_learning.md
-│   ├── 05_evaluation_and_visualization.md
-│   └── 06_refactor_roadmap_and_standards.md
+│   └── 05_evaluation_and_visualization.md
 │
 ├── configs/                        # Toàn bộ siêu tham số & đường dẫn (không hardcode trong src/)
 │   ├── paths.yaml                  # Đường dẫn gốc tới dataset/, data/, results/
@@ -170,8 +169,7 @@ RL-F1Max/
 │   ├── 03_train_base_models.py     # Huấn luyện Nested OOF cho MLP (BCE / ASL / Soft-F1)
 │   ├── 04_run_baselines.py         # Chạy Naive, kNN, Global/Per-class/Per-depth τ, Supervised Oracle
 │   ├── 05_train_rl_policy.py       # Huấn luyện chính sách RL (Action A/B & các ablation)
-│   ├── 06_evaluate_and_report.py   # Tổng hợp điểm, chạy bootstrap, xuất Bảng 1–3 & Hình 1–3
-│   └── 07_predict_submission.py    # (Tùy chọn) Sinh file dự đoán nộp Kaggle từ testsuperset.fasta
+│   └── 06_evaluate_and_report.py   # Tổng hợp điểm, chạy bootstrap, xuất Bảng 1–3 & Hình 1–3
 │
 ├── tests/                          # Bộ kiểm thử tự động (pytest)
 │   ├── conftest.py                 # [ĐÃ CÓ] Fixture DAG nhỏ & dữ liệu giả lập
@@ -188,6 +186,14 @@ RL-F1Max/
     ├── runs/                       # Log, checkpoint, metrics từng lần chạy theo experiment/seed
     └── paper/                      # Bảng 1–3 & Hình 1–3 đã chốt (KHÔNG ghi đè tùy tiện)
 ```
+
+### Quy ước đặt tên run và schema metrics
+
+- Thư mục run: `results/runs/{base_model}__{group}_{namespace}/seed_{s}/`, với `group` là `base` (stage 3), `baselines` (stage 4) hoặc tên cấu hình RL như `rl_depth` (stage 5). Ablation thêm `__{ablation}` sau tên method, ví dụ `mlp_bce__rl_depth__no_taxon_molecular_function`.
+- `.npy` lớn của stage 3 nằm ở `data/oof_predictions/{base_model}_{namespace}/`.
+- Mọi `metrics.csv` có cùng cột: `base_model, method, namespace, seed, outer_fold, fmax, coverage, best_epoch`. `method` không chứa base model hay namespace (`base_raw`, `global_tau`, `per_class_tau`, `per_depth_tau`, `supervised_oracle`, `naive`, `knn_embedding`, `rl_depth`, ...).
+- Stage 6 glob `results/runs/*/seed_*/metrics.csv`.
+- Cấu trúc thư mục có timestamp và `metrics.json` (nếu còn được nhắc ở tài liệu khác) đã lỗi thời; code dùng `seed_{s}/` và `metrics.csv`.
 
 ## 4. Quy tắc phụ thuộc giữa các tầng (Dependency Rules)
 

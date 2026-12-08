@@ -152,10 +152,10 @@ uv run python pipelines/05_train_rl_policy.py \
   --namespace biological_process \
   --seed 0
 
-# Giai đoạn 5: Tổng hợp Bảng 1 & 3 (.csv/.md/.tex), Paired Bootstrap và xuất Hình 2–3
+# Giai đoạn 5: Tự tìm run trong results/runs, xuất Bảng 1–3 (.csv/.md/.tex), Paired Bootstrap và Hình 2–3
 uv run python pipelines/06_evaluate_and_report.py \
   --config configs/evaluation.yaml \
-  --metrics-csv results/runs/*/seed_*/metrics.csv
+  --rl-run mlp_bce__rl_depth_biological_process
 ```
 
 ---
@@ -180,4 +180,3 @@ uv run python pipelines/06_evaluate_and_report.py \
 | [`docs/03_base_models_and_training.md`](./docs/03_base_models_and_training.md) | Kiến trúc Base MLP, hàm mất mát (BCE/ASL/Soft-F1), Nested OOF và Baselines |
 | [`docs/04_reinforcement_learning.md`](./docs/04_reinforcement_learning.md) | Thiết kế chuyên sâu phân hệ Học tăng cường Contextual Bandit (`src/rl_f1max/rl/`) |
 | [`docs/05_evaluation_and_visualization.md`](./docs/05_evaluation_and_visualization.md) | Đánh giá khớp `cafaeval`, Paired Bootstrap và hệ thống sinh bảng/hình bài báo |
-| [`docs/06_refactor_roadmap_and_standards.md`](./docs/06_refactor_roadmap_and_standards.md) | Lộ trình phát triển, chuẩn tái lập thực nghiệm và quy chuẩn code (`ruff`/`pytest`) |

@@ -30,7 +30,7 @@ Chuẩn hóa hoàn toàn vòng lặp huấn luyện thay vì viết rải rác t
 - **Optimizer & Scheduler:** AdamW + CosineAnnealingLR / ReduceLROnPlateau, kèm gradient clipping.
 - **Early Stopping & Checkpoint Selection:** Đánh giá định kỳ trên validation fold bằng **IA-weighted $F_{\max}$** (sau `propagate_max` trên không gian nhãn đầy đủ) chứ không chỉ dựa vào validation loss.
 - **Quản lý bộ nhớ chặt chẽ:** Gọi `torch.cuda.empty_cache()` và `gc.collect()` sau mỗi fold; ghi lại peak VRAM/RAM vào log.
-- **Ghi lịch sử huấn luyện:** Lưu `history.csv` (train loss, val loss, val $F_{\max}$, val coverage, learning rate theo epoch) để phân hệ `visualization/` vẽ đường học.
+- **Ghi lịch sử huấn luyện:** Ghi `results/runs/{base_model}__base_{ns}/seed_{s}/history.csv` (các cột `seed, outer_fold, inner_fold, epoch, train_loss, val_loss, val_fmax, val_coverage, lr`) và `inner_metrics.csv` (`best_epoch`, `best_val_fmax`, `best_val_coverage` mỗi inner fold). `metrics.csv` cùng thư mục có dòng `method = base_raw` (Fmax trên outer test của xác suất thô sau `propagate_max`). Cờ `--save-checkpoints` lưu `outer_{k}/inner_{j}/best_base.pt` vào cùng thư mục; mặc định tắt.
 
 ### 2. Điều phối Nested Out-of-Fold (`nested_oof.py`)
 Thực thi chính xác giao thức chống rò rỉ dữ liệu (README 4.2):
@@ -40,7 +40,7 @@ Thực thi chính xác giao thức chống rò rỉ dữ liệu (README 4.2):
   2. Chạy vòng lặp 4 `inner_fold` trên phần train: huấn luyện 4 mô hình inner độc lập.
   3. Ghép dự đoán trên 4 validation inner folds thành ma trận **OOF predictions** đầy đủ cho toàn bộ phần train của outer fold $k$ (mọi điểm xác suất đều sinh ra từ mô hình chưa từng thấy protein đó).
   4. Tính xác suất trên outer test $k$ bằng **trung bình xác suất** của 4 mô hình inner (ensemble tự nhiên, giảm phương sai).
-  5. Lưu gọn dạng `float16` hoặc `float32` nén vào `data/oof_predictions/{model}_{loss}/seed_{s}/outer_{k}/` gồm `oof_probs.npy`, `test_probs.npy`, `oof_ids.npy`, `test_ids.npy`, và `manifest.json`.
+  5. Lưu gọn dạng `float16` hoặc `float32` nén vào `data/oof_predictions/{model}_{loss}/seed_{s}/outer_{k}/` gồm `oof_probs.npy`, `test_probs.npy`, `oof_ids.npy`, `test_ids.npy`, (các mảng lớn). `config_resolved.yaml`, `manifest.json`, `metrics.csv` và `history.csv` nằm trong `results/runs/{model}__base_{ns}/seed_{s}/`.
 
 ---
 

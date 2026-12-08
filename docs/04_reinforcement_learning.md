@@ -68,8 +68,8 @@ Sau đó áp dụng `graph.propagate_max(s', topk_indices)` để đảm bảo t
 - **Cơ chế xử lý bắt buộc trong `RLTrainer`:**
   1. Tách tập OOF của outer fold thành `rl_train` và `rl_val` (hoặc dùng inner validation fold theo đúng cụm) để theo dõi hội tụ mà không chạm vào outer test.
   2. Định kỳ mỗi `eval_every` bước: chạy suy luận tất định $\rightarrow$ đổi về điểm số $s'_{ik}$ $\rightarrow$ `propagate_max` $\rightarrow$ chấm **OOF $F_{\max}$ và coverage** bằng `rl_f1max.evaluation.fmax`.
-  3. **Chỉ lưu `best_checkpoint.pt` theo OOF $F_{\max}$ cao nhất** (không chọn theo `mean_reward`).
-  4. Ghi log song song cả `mean_reward`, `oof_fmax` và `oof_coverage` theo từng bước huấn luyện vào `rl_history.csv` để vẽ **Hình 2** cho bài báo.
+  3. **Chỉ lưu `best_policy.pt` theo OOF $F_{\max}$ cao nhất** (không chọn theo `mean_reward`).
+  4. Ghi log song song cả `mean_reward`, `val_fmax` (OOF Fmax) và `val_coverage` (OOF coverage) theo từng epoch vào `rl_history.csv`, kèm dòng `epoch=0` cho policy warm-start, để vẽ **Hình 2** cho bài báo.
   5. Kiểm soát ngân sách tinh chỉnh siêu tham số (số cấu hình thử) ngang bằng với `SupervisedPolicy` và `PerClass/PerDepth`.
 
 ---

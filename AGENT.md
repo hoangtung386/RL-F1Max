@@ -2,7 +2,7 @@
 
 Tài liệu này là **Quy trình Vận hành Chuẩn (Standard Operating Procedure — SOP)** dành cho đội AI Agent làm việc trong kho mã nguồn **RL-F1Max**. Mục tiêu là cho phép AI Agent tự khởi chạy, vận hành liên tục trên GPU (GTX 1650 4 GB VRAM / 8 GB RAM), tinh chỉnh siêu tham số có kỷ luật, chẩn đoán gốc rễ khi kết quả chưa đạt, và tạo ra bộ bằng chứng thực nghiệm đạt chuẩn công bố **tạp chí khoa học hạng Q2** trên bài toán **CAFA 6**.
 
-> **Tài liệu bắt buộc đọc trước khi hành động:** [README.md](https://www.google.com/search?q=./README.md) và toàn bộ 6 tài liệu kiến trúc trong [docs/README.md](https://www.google.com/search?q=./docs/README.md) (`01_architecture_and_structure.md` → `06_refactor_roadmap_and_standards.md`).
+> **Tài liệu bắt buộc đọc trước khi hành động:** [README.md](https://www.google.com/search?q=./README.md) và toàn bộ tài liệu kiến trúc trong [docs/README.md](https://www.google.com/search?q=./docs/README.md) (`01_architecture_and_structure.md` → `05_evaluation_and_visualization.md`).
 
 ---
 
@@ -195,14 +195,11 @@ done
 ```bash
 uv run python pipelines/06_evaluate_and_report.py \
   --config configs/evaluation.yaml \
-  --metrics-csv results/runs/*/seed_*/metrics.csv \
-  --rl-history results/runs/rl_reinforce_depth_molecular_function/seed_0/outer_0/rl_history.csv \
-  --tau-npy results/runs/rl_reinforce_depth_molecular_function/seed_0/outer_0/test_tau.npy \
-  --truth-npy <pooled_truth.npy> \
-  --weights-npy <topk_ia_weights.npy> \
-  --bootstrap-pair "RL (B) vs Global tau" <rl_pooled_scores.npy> <global_pooled_scores.npy> \
-  --bootstrap-pair "RL (B) vs Per-class tau" <rl_pooled_scores.npy> <per_class_pooled_scores.npy> \
-  --bootstrap-pair "RL (B) vs Supervised Oracle" <rl_pooled_scores.npy> <supervised_pooled_scores.npy>
+  --rl-run mlp_bce__rl_depth_molecular_function
+# Mặc định: tự glob results/runs/*/seed_*/metrics.csv, đọc `comparisons` trong configs/evaluation.yaml
+# và gộp điểm theo outer fold của từng seed. Thêm --infer-comparisons để so mọi rl_* với
+# global_tau / per_class_tau / supervised_oracle cùng base model; --skip-bootstrap để bỏ bootstrap.
+# Hình 3 (tùy chọn): --tau-npy results/runs/mlp_bce__rl_depth_molecular_function/seed_0/outer_0/test_tau.npy --truth-npy <truth.npy>
 ```
 
 ---
