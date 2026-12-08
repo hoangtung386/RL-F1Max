@@ -1,0 +1,38 @@
+# Python virtual environments, bytecode & packaging
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+
+# Linters, test & type-check caches
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Notebooks, IDE & OS metadata
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local secrets & logs
+.env
+*.log
+
+# Raw Kaggle competition data (read-only, not versioned)
+dataset/
+
+# Derived data, embeddings, OOF predictions & experiment outputs
+data/processed/
+data/embeddings/
+data/oof_predictions/
+results/
+*.pt
+*.pth
+*.ckpt
