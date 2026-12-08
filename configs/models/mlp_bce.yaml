@@ -1,0 +1,24 @@
+# Base MLP with Binary Cross-Entropy loss
+experiment_name: mlp_bce
+model:
+  hidden_dims: [1024, 512]
+  dropout: 0.3
+  norm: layer
+  activation: gelu
+  use_residual: true
+
+loss:
+  name: bce
+  pos_weight: null
+
+training:
+  seeds: [0, 1, 2]
+  batch_size: 256
+  eval_batch_size: 512
+  epochs: 30
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  early_stopping_patience: 5
+  use_amp: true
+  num_workers: 0

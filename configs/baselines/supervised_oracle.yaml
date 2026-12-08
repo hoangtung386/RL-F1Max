@@ -1,0 +1,22 @@
+# Supervised Oracle Regression baseline (H2)
+action_mode: per_depth
+tau_min: 0.05
+tau_max: 0.95
+oracle_grid_step: 0.02
+oracle_coordinate_rounds: 2
+use_tpr_in_oracle: true
+temperature: 1.0
+
+model:
+  hidden_dims: [128, 64]
+  dropout: 0.1
+
+training:
+  seeds: [0, 1, 2]
+  batch_size: 256
+  epochs: 40
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  eval_every: 1
+  val_fraction: 0.15
+  loss: huber

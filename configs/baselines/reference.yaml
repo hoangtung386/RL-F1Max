@@ -1,0 +1,10 @@
+# Reference baselines (Naive frequency & kNN cosine on embeddings)
+naive:
+  enabled: true
+
+knn:
+  enabled: true
+  k: 10
+  batch_size: 512
+  metric: cosine
+  eps: 1.0e-8

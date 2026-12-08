@@ -1,0 +1,24 @@
+# Unified evaluation, paired bootstrap and paper reporting configuration
+seeds: [0, 1, 2]
+n_outer_folds: 5
+bootstrap:
+  n_resamples: 1000
+  confidence_level: 0.95
+  seed: 42
+
+comparisons:
+  - name: "RL (B) vs Global tau"
+    method_a: mlp_bce__rl_depth
+    method_b: mlp_bce__global
+  - name: "RL (B) vs Per-class tau"
+    method_a: mlp_bce__rl_depth
+    method_b: mlp_bce__per_class
+  - name: "RL (B) vs Supervised oracle"
+    method_a: mlp_bce__rl_depth
+    method_b: mlp_bce__supervised
+
+output:
+  tables_dir: results/paper/tables
+  figures_dir: results/paper/figures
+  dpi: 300
+  formats: [png, pdf]

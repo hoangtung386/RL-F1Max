@@ -1,0 +1,16 @@
+# Exploratory Data Analysis (EDA) configuration
+output_dir: results/eda
+dpi: 300
+save_formats:
+  - png
+  - pdf
+top_k_curve_grid:
+  - 100
+  - 250
+  - 500
+  - 1000
+  - 1500
+  - 2000
+  - 3000
+  - 5000
+top_n_taxa: 20

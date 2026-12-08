@@ -1,0 +1,13 @@
+# Post-hoc threshold baselines (Global, Per-class, Per-depth)
+tau_min: 0.05
+tau_max: 0.95
+grid_step: 0.01
+temperature: 1.0
+
+per_class:
+  shrinkage_strength: 10.0
+  min_positives: 5
+
+per_depth:
+  max_coordinate_rounds: 3
+  grid_step: 0.02

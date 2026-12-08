@@ -1,0 +1,17 @@
+# Root paths for RL-F1Max (relative to repository root)
+dataset_dir: dataset
+raw_train_sequences: dataset/Train/train_sequences.fasta
+raw_train_terms: dataset/Train/train_terms.tsv
+raw_train_taxonomy: dataset/Train/train_taxonomy.tsv
+raw_obo: dataset/Train/go-basic.obo
+raw_ia: dataset/IA.tsv
+raw_test_sequences: dataset/Test/testsuperset.fasta
+
+embeddings_dir: data/embeddings
+processed_dir: data/processed
+oof_predictions_dir: data/oof_predictions
+
+results_dir: results
+eda_dir: results/eda
+runs_dir: results/runs
+paper_dir: results/paper

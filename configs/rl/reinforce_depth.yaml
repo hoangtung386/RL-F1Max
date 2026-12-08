@@ -1,0 +1,31 @@
+# RL Contextual Bandit — Action Space B (per-depth threshold vector per protein)
+experiment_name: rl_reinforce_depth
+action_mode: per_depth
+tau_min: 0.05
+tau_max: 0.95
+temperature: 1.0
+use_tpr_in_reward: true
+
+state:
+  use_embedding_pca: true
+  use_taxon: true
+
+policy:
+  hidden_dims: [128, 64]
+  dropout: 0.1
+
+reinforce:
+  seeds: [0, 1, 2]
+  batch_size: 256
+  epochs: 40
+  lr: 5.0e-4
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  entropy_coef: 0.01
+  entropy_coef_end: 0.001
+  normalize_advantage: true
+  advantage_clip: 5.0
+  eval_every: 1
+  n_action_samples: 4
+  warm_start_global: true
+  init_concentration: 12.0

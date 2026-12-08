@@ -1,0 +1,19 @@
+# RL Ablation suite (overrides applied on top of reinforce_depth.yaml)
+base_config: configs/rl/reinforce_depth.yaml
+ablations:
+  no_tpr_reward:
+    use_tpr_in_reward: false
+  action_scalar:
+    action_mode: scalar
+  no_embedding_pca:
+    state:
+      use_embedding_pca: false
+      use_taxon: true
+  no_taxon:
+    state:
+      use_embedding_pca: true
+      use_taxon: false
+  no_entropy_bonus:
+    reinforce:
+      entropy_coef: 0.0
+      entropy_coef_end: 0.0

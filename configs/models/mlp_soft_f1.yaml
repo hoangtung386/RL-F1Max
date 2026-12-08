@@ -1,0 +1,25 @@
+# Base MLP with IA-weighted Soft-F1 loss
+experiment_name: mlp_soft_f1
+model:
+  hidden_dims: [1024, 512]
+  dropout: 0.3
+  norm: layer
+  activation: gelu
+  use_residual: true
+
+loss:
+  name: soft_f1
+  eps: 1.0e-6
+  macro_protein: true
+
+training:
+  seeds: [0, 1, 2]
+  batch_size: 256
+  eval_batch_size: 512
+  epochs: 30
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  early_stopping_patience: 5
+  use_amp: true
+  num_workers: 0

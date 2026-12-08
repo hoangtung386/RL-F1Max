@@ -1,0 +1,26 @@
+# Base MLP with Asymmetric Loss (ASL)
+experiment_name: mlp_asl
+model:
+  hidden_dims: [1024, 512]
+  dropout: 0.3
+  norm: layer
+  activation: gelu
+  use_residual: true
+
+loss:
+  name: asl
+  gamma_neg: 4.0
+  gamma_pos: 0.0
+  clip: 0.05
+
+training:
+  seeds: [0, 1, 2]
+  batch_size: 256
+  eval_batch_size: 512
+  epochs: 30
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  grad_clip: 1.0
+  early_stopping_patience: 5
+  use_amp: true
+  num_workers: 0

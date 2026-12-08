@@ -1,0 +1,37 @@
+# Data processing and split configuration
+obo_relations:
+  - is_a
+  - part_of
+
+namespaces:
+  biological_process:
+    aspect: P
+    top_k: 1500
+  cellular_component:
+    aspect: C
+    top_k: 500
+  molecular_function:
+    aspect: F
+    top_k: 500
+
+# Longest-path depth bin upper bounds (inclusive) -> 4 bins: 1-2, 3-4, 5-6, >=7
+depth_bin_edges:
+  - 2
+  - 4
+  - 6
+
+clustering:
+  method: mmseqs2
+  min_seq_id: 0.3
+  coverage: 0.8
+  threads: 4
+
+splits:
+  n_outer_folds: 5
+  n_inner_folds: 4
+
+features:
+  pca_dim: 64
+  top_taxa: 32
+  prob_top_k: [1, 5, 10, 20, 50]
+  prob_thresholds: [0.1, 0.3, 0.5, 0.7]
