@@ -21,11 +21,14 @@ def build_main_results_table(aggregated: pd.DataFrame) -> pd.DataFrame:
         aggregated: Output of :func:`aggregate_fold_seed_metrics`.
 
     Returns:
-        Wide DataFrame with one row per method and formatted Fmax/Coverage columns.
+        Wide DataFrame with one row per ``(base model, method)`` and formatted
+        Fmax/Coverage columns. Reference baselines (``naive``, ``knn_embedding``) do not
+        depend on the base model, so they repeat identical values for every base model
+        and are never pooled across base models.
     """
     rows: list[dict[str, str]] = []
-    for method, grp in aggregated.groupby("method", sort=False):
-        row: dict[str, str] = {"Method": str(method)}
+    for (base_model, method), grp in aggregated.groupby(["base_model", "method"], sort=False):
+        row: dict[str, str] = {"Base model": str(base_model), "Method": str(method)}
         fmax_vals: list[float] = []
         cov_vals: list[float] = []
         for _, item in grp.iterrows():
@@ -40,6 +43,46 @@ def build_main_results_table(aggregated: pd.DataFrame) -> pd.DataFrame:
         row["Mean Fmax"] = f"{sum(fmax_vals) / len(fmax_vals):.4f}" if fmax_vals else "0.0000"
         row["Mean Cov"] = f"{sum(cov_vals) / len(cov_vals):.3f}" if cov_vals else "0.000"
         rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def build_ablation_table(
+    aggregated: pd.DataFrame, *, full_method: str = "rl_depth"
+) -> pd.DataFrame:
+    """Build Paper Table 2: ablation variants of ``full_method`` against the full model.
+
+    Ablation runs are named ``{full_method}__{ablation}`` (e.g. ``rl_depth__no_taxon``).
+
+    Args:
+        aggregated: Output of :func:`aggregate_fold_seed_metrics`.
+        full_method: Method name of the full (non-ablated) model.
+
+    Returns:
+        DataFrame with one row per ``(base model, namespace, variant)`` and the Fmax change
+        relative to the full model of the same base model and namespace. Empty when no
+        ablation runs exist.
+    """
+    prefix = f"{full_method}__"
+    rows: list[dict[str, str]] = []
+    for (base_model, namespace), grp in aggregated.groupby(["base_model", "namespace"], sort=False):
+        full = grp[grp["method"] == full_method]
+        variants = grp[(grp["method"] == full_method) | grp["method"].str.startswith(prefix)]
+        if full.empty or len(variants) <= 1:
+            continue
+        full_mean = float(full.iloc[0]["fmax_mean"])
+        for _, item in variants.iterrows():
+            method = str(item["method"])
+            variant = "full" if method == full_method else method[len(prefix) :]
+            rows.append(
+                {
+                    "Base model": str(base_model),
+                    "Namespace": str(namespace),
+                    "Variant": variant,
+                    "Fmax": format_mean_std(float(item["fmax_mean"]), float(item["fmax_std"])),
+                    "Cov": f"{float(item['coverage_mean']):.3f}",
+                    "Delta Fmax vs full": f"{float(item['fmax_mean']) - full_mean:+.4f}",
+                }
+            )
     return pd.DataFrame(rows)
 
 

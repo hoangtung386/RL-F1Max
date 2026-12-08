@@ -53,24 +53,57 @@ def evaluate_all_namespaces(
     )
 
 
-def aggregate_fold_seed_metrics(records: pd.DataFrame) -> pd.DataFrame:
-    """Compute ``mean`` and ``std`` across folds/seeds for each method and namespace.
+METRICS_COLUMNS: tuple[str, ...] = (
+    "base_model",
+    "method",
+    "namespace",
+    "seed",
+    "outer_fold",
+    "fmax",
+    "coverage",
+    "best_epoch",
+)
+
+
+def to_metrics_frame(records: list[dict[str, object]], *, base_model: str) -> pd.DataFrame:
+    """Build a ``metrics.csv`` DataFrame with the unified schema ``METRICS_COLUMNS``.
 
     Args:
-        records: Long-format DataFrame with columns ``method``, ``namespace``,
-            ``fmax``, and ``coverage``.
+        records: One dict per ``(method, seed, outer_fold)`` with keys ``method``,
+            ``namespace``, ``seed``, ``outer_fold``, ``fmax``, ``coverage`` and optionally
+            ``best_epoch`` (left empty when not applicable).
+        base_model: Name of the base model whose probabilities produced the records.
+
+    Returns:
+        DataFrame whose columns are exactly ``METRICS_COLUMNS`` in order.
+    """
+    frame = pd.DataFrame(records)
+    if frame.empty:
+        return pd.DataFrame(columns=list(METRICS_COLUMNS))
+    frame["base_model"] = base_model
+    if "best_epoch" not in frame.columns:
+        frame["best_epoch"] = np.nan
+    return frame.loc[:, list(METRICS_COLUMNS)]
+
+
+def aggregate_fold_seed_metrics(records: pd.DataFrame) -> pd.DataFrame:
+    """Compute ``mean`` and ``std`` across folds/seeds per base model, method, and namespace.
+
+    Args:
+        records: Long-format DataFrame with columns ``base_model``, ``method``,
+            ``namespace``, ``fmax``, and ``coverage``.
 
     Returns:
         Aggregated DataFrame with ``fmax_mean``, ``fmax_std``, ``coverage_mean``,
         ``coverage_std``, and ``n_runs``.
     """
-    required = {"method", "namespace", "fmax", "coverage"}
+    required = {"base_model", "method", "namespace", "fmax", "coverage"}
     missing = required - set(records.columns)
     if missing:
         raise ValueError(f"records DataFrame missing columns: {sorted(missing)}")
 
     grouped = (
-        records.groupby(["method", "namespace"], as_index=False)
+        records.groupby(["base_model", "method", "namespace"], as_index=False, sort=False)
         .agg(
             fmax_mean=("fmax", "mean"),
             fmax_std=("fmax", "std"),

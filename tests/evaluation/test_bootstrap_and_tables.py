@@ -46,9 +46,27 @@ def test_multi_namespace_and_table_export(tmp_path: Path) -> None:
 
     records = pd.DataFrame(
         [
-            {"method": "rl_depth", "namespace": "BPO", "fmax": 0.52, "coverage": 0.98},
-            {"method": "rl_depth", "namespace": "BPO", "fmax": 0.54, "coverage": 0.99},
-            {"method": "global", "namespace": "BPO", "fmax": 0.50, "coverage": 0.97},
+            {
+                "base_model": "mlp_bce",
+                "method": "rl_depth",
+                "namespace": "BPO",
+                "fmax": 0.52,
+                "coverage": 0.98,
+            },
+            {
+                "base_model": "mlp_bce",
+                "method": "rl_depth",
+                "namespace": "BPO",
+                "fmax": 0.54,
+                "coverage": 0.99,
+            },
+            {
+                "base_model": "mlp_bce",
+                "method": "global_tau",
+                "namespace": "BPO",
+                "fmax": 0.50,
+                "coverage": 0.97,
+            },
         ]
     )
     agg = aggregate_fold_seed_metrics(records)
